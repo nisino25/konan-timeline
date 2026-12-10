@@ -254,8 +254,9 @@
           if (r.kind === 'song') {
             nSg++;
             html += '<div class="ep song" data-e="' + r.s.f + '">' +
-              '<span class="no">' + (r.s.k === 'ed' ? 'ED' : 'OP') + r.s.n + '</span>' +
-              '<span class="name">' + esc(r.s.t) + '<span class="tg sg">主題歌</span><span class="air">' + esc(r.s.a) + '</span></span>' +
+              '<span class="no">第' + r.s.f + '話〜</span>' +
+              '<span class="name">' + esc(r.s.t) + '<span class="tg sg">' + (r.s.k === 'ed' ? 'ED' : 'OP') + r.s.n + '</span>' +
+                '<span class="air">主題歌 ・ ' + esc(r.s.a) + (r.s.e ? ' ・ 第' + r.s.e + '話まで' : '') + '</span></span>' +
             '</div>';
           } else if (r.kind === 'ep') {
             nEp++;
