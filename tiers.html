@@ -21,6 +21,8 @@
     --t3: #ff4a4a;
   }
   * { box-sizing: border-box; }
+  /* never scroll sideways, even if a long line is wider than the phone (clip keeps the sticky nav working) */
+  html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
   body {
     margin: 0;
     background: var(--bg);
