@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0d13">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>名探偵コナン 名場面ゲーム</title>
+<style>
+  :root { --bg:#0b0d13; --panel:#10131c; --ink:#ece7dc; --mute:#8189a0; --faint:#4a5167; --line:#232939; --gold:#d6a24a; --hot:#ffd166; --red:#ff4d4d; }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Noto Sans JP",-apple-system,BlinkMacSystemFont,sans-serif; line-height:1.5; -webkit-tap-highlight-color:transparent; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 60px; }
+
+  .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:14px 0 12px; }
+  .chips button { font:inherit; font-size:.84rem; padding:7px 14px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--mute); cursor:pointer; }
+  .chips button[aria-pressed="true"] { color:#1a1410; background:linear-gradient(180deg,#e6b860,#d6a24a); border-color:transparent; font-weight:600; }
+  .chips button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+
+  /* the game screen: tall like a phone game, edge to edge on phones */
+  .stage { position:relative; width:min(100%, 660px, calc(84vh * 0.8)); margin:0 auto; aspect-ratio:4 / 5; background:#05070c; border:2px solid #2a3150; border-radius:18px; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; box-shadow:0 0 0 1px #000, 0 14px 40px -12px rgba(0,0,0,.8); }
+  @media (max-width: 700px) {
+    .stage { width:calc(100% + 32px); margin-left:-16px; margin-right:-16px; aspect-ratio:9 / 15; border-radius:0; border-left:0; border-right:0; }
+  }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .stage.aim { cursor:none; }
+  .loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--mute); font-size:.9rem; text-align:center; padding:20px; }
+  .tag-corner { position:absolute; right:10px; bottom:5px; font-size:.58rem; letter-spacing:.08em; color:rgba(236,231,220,.5); pointer-events:none; }
+
+  .hud { position:absolute; inset:0; pointer-events:none; font-weight:800; letter-spacing:.04em; }
+  .hud[hidden] { display:none; }
+  .hud .top { position:absolute; top:10px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .hud .mission { font-size:.64rem; color:var(--hot); text-shadow:0 1px 3px #000; line-height:1.3; }
+  .hud .mission b { display:block; font-size:.95rem; color:#fff; }
+  .hud .ammo { font-size:.86rem; color:#fff; text-shadow:0 1px 3px #000; text-align:right; line-height:1.2; }
+  .hud .ammo small { display:block; font-size:.6rem; color:var(--hot); }
+  .hud .ammo .gone { opacity:.3; }
+  .danger { position:absolute; top:58px; left:12px; right:12px; }
+  .danger .lbl { font-size:.6rem; color:#ffb0b0; text-shadow:0 1px 3px #000; display:flex; justify-content:space-between; }
+  .danger .bar { height:10px; border-radius:6px; background:rgba(0,0,0,.6); border:1px solid rgba(255,255,255,.28); overflow:hidden; margin-top:2px; }
+  .danger .fill { height:100%; width:0; background:linear-gradient(90deg,var(--hot),var(--red)); }
+  .danger.hot .fill { animation:pulse .5s infinite alternate; }
+  @keyframes pulse { from{filter:brightness(1)} to{filter:brightness(1.7)} }
+  .arrow { position:absolute; top:92px; left:50%; transform:translateX(-50%); text-align:center; color:#fff; text-shadow:0 1px 3px #000; font-size:.7rem; }
+  .arrow[hidden] { display:none; }
+  .arrow i { display:block; font-style:normal; font-size:1.3rem; color:var(--hot); line-height:1; }
+  .caption { position:absolute; left:50%; bottom:24px; transform:translateX(-50%); max-width:92%; padding:7px 14px; border-radius:999px; background:rgba(8,10,16,.74); border:1px solid rgba(255,255,255,.14); font-weight:800; font-size:clamp(.78rem,3.3vw,.95rem); text-align:center; letter-spacing:.03em; text-shadow:0 1px 3px #000; pointer-events:none; }
+  .caption:empty { display:none; }
+  .reticle { position:absolute; width:56px; height:56px; margin:-28px 0 0 -28px; border:2px solid var(--red); border-radius:50%; pointer-events:none; display:none; box-shadow:0 0 12px rgba(255,77,77,.7), inset 0 0 8px rgba(255,77,77,.35); }
+  .reticle::before, .reticle::after { content:""; position:absolute; background:var(--red); }
+  .reticle::before { left:50%; top:-9px; bottom:-9px; width:2px; margin-left:-1px; }
+  .reticle::after { top:50%; left:-9px; right:-9px; height:2px; margin-top:-1px; }
+  .mark { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #7dffb0; box-shadow:0 0 10px #7dffb0; pointer-events:none; animation:mk 1s infinite alternate; }
+  @keyframes mk { from{transform:scale(.8);opacity:.55} to{transform:scale(1.25);opacity:1} }
+  .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
+  .flash.on { animation:flash .35s ease-out; }
+  .flash.red { background:var(--red); }
+  .flash.red.on { animation:flashred .5s ease-out; }
+  @keyframes flash { 0%{opacity:.85} 100%{opacity:0} }
+  @keyframes flashred { 0%{opacity:.45} 100%{opacity:0} }
+
+  .joy { position:absolute; width:96px; height:96px; margin:-48px 0 0 -48px; border-radius:50%; border:2px solid rgba(255,255,255,.4); background:rgba(255,255,255,.08); pointer-events:none; display:none; }
+  .joy i { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background:rgba(255,255,255,.5); }
+  .pbtn { position:absolute; right:14px; width:62px; height:62px; border-radius:50%; border:2px solid rgba(255,255,255,.5); background:rgba(20,24,36,.6); color:#fff; font-size:1.4rem; font-weight:800; display:none; align-items:center; justify-content:center; touch-action:none; }
+  .pbtn small { position:absolute; left:-30px; font-size:.6rem; color:#ddd; width:26px; text-align:right; }
+  .pbtn.on { background:rgba(255,209,102,.55); }
+  #btnUp { bottom:112px; } #btnDown { bottom:40px; }
+  .stage.fly .pbtn { display:flex; }
+
+  .panel { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; background:rgba(5,7,12,.55); }
+  .panel[hidden] { display:none; }
+  .panel .kicker { font-size:.72rem; letter-spacing:.3em; color:var(--hot); font-weight:800; }
+  .panel .big { font-size:clamp(1.7rem,9vw,2.6rem); font-weight:900; letter-spacing:.04em; font-style:italic; color:var(--hot); text-shadow:0 3px 0 #7a3b00, 0 0 18px rgba(255,180,60,.5); line-height:1.15; }
+  .panel .big.bad { color:#ff6a6a; text-shadow:0 3px 0 #5a0000, 0 0 18px rgba(255,60,60,.5); }
+  .panel .rank { font-size:3.4rem; font-weight:900; color:#fff; line-height:1; text-shadow:0 0 20px rgba(255,209,102,.8); }
+  .panel p { margin:0; color:#cfd5e6; font-size:.86rem; }
+  .panel .btns { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:8px; }
+
+  .controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; margin:14px auto 0; max-width:660px; }
+  .btn { font:inherit; font-size:.86rem; padding:9px 18px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  .btn:hover { border-color:var(--faint); }
+  .btn.primary { color:#1a1410; background:linear-gradient(180deg,#e6b860,#d6a24a); border-color:transparent; font-weight:800; min-width:96px; }
+  .btn:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  .hint { color:var(--faint); font-size:.78rem; margin:14px auto 0; line-height:1.7; max-width:520px; text-align:center; }
+
+  .site-nav { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 16px; padding:12px 20px; background:rgba(11,13,19,.94); border-bottom:1px solid #232939; box-shadow:0 10px 22px -14px rgba(0,0,0,.95); font-family:"Hiragino Sans","Noto Sans JP",-apple-system,sans-serif; }
+  .site-links { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+  .site-links a { padding:6px 12px; border-radius:6px; color:#8189a0; text-decoration:none; font-size:.86rem; transition:color .2s ease, background .2s ease; }
+  .site-links a:hover { color:#ece7dc; background:rgba(255,255,255,.04); }
+  .site-links a.current { color:#1a1410; font-weight:600; background:linear-gradient(180deg,#e6b860,#d6a24a); }
+  .site-links a:focus-visible { outline:2px solid #d6a24a; outline-offset:2px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+  <nav class="site-nav" aria-label="ページ">
+    <div class="site-links">
+      <a href="index.html">年表</a>
+      <a href="ratings.html">評価</a>
+      <a href="tiers.html">見どころ</a>
+      <a href="words.html">単語</a>
+      <a href="songs.html">主題歌</a>
+      <a href="scene.html" class="current" aria-current="page">名場面</a>
+    </div>
+  </nav>
+<div class="wrap">
+  <div class="chips" id="sceneChips"></div>
+
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">3Dを読み込み中…</div>
+    <div class="tag-corner">FAN-MADE 3D</div>
+    <div class="hud" id="hud" hidden>
+      <div class="top">
+        <div class="mission"><span id="missionK">MISSION 01</span><b id="missionT"></b></div>
+        <div class="ammo" id="ammo"></div>
+      </div>
+      <div class="danger" id="danger">
+        <div class="lbl"><span id="barLbl"></span><span id="dangerPct">0%</span></div>
+        <div class="bar"><div class="fill" id="dangerFill"></div></div>
+      </div>
+      <div class="arrow" id="arrow" hidden><i id="arrowI">▲</i><span id="arrowD"></span></div>
+    </div>
+    <div id="marks"></div>
+    <div class="reticle" id="reticle"></div>
+    <div class="joy" id="joy"><i id="joyK"></i></div>
+    <div class="pbtn" id="btnUp">▲<small>上昇</small></div>
+    <div class="pbtn" id="btnDown">▼<small>下降</small></div>
+    <div class="flash" id="flash"></div>
+    <div class="caption" id="caption"></div>
+
+    <div class="panel" id="titlePanel" hidden>
+      <div class="kicker" id="tKicker"></div>
+      <div class="big" id="tTitle"></div>
+      <p id="tDesc"></p>
+      <div class="btns"><button type="button" class="btn primary" id="startBtn">▶ START</button></div>
+    </div>
+    <div class="panel" id="resultPanel" hidden>
+      <div class="kicker" id="resKicker">RESULT</div>
+      <div class="big" id="resBig"></div>
+      <div class="rank" id="resRank"></div>
+      <p id="resMsg"></p>
+      <div class="btns">
+        <button type="button" class="btn primary" id="retryBtn">もう一度</button>
+        <button type="button" class="btn" id="nextBtn">別のミッション</button>
+        <button type="button" class="btn" id="demoBtn">お手本を見る</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" class="btn" id="resetBtn">⟲ リトライ</button>
+    <button type="button" class="btn" id="muteBtn" aria-pressed="false">🔊 サウンド</button>
+  </div>
+  <p class="hint" id="hint"></p>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { createHeliport } from './scene/heliport.js';
+import { createSchool } from './scene/school.js';
+import { sfx, init as audioInit, setMuted, isMuted } from './scene/audio.js';
+window.__sceneReady = true;
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, stage.firstChild);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 0.8, 0.05, 600);
+
+function fov(f0) {
+  const a = camera.aspect;
+  const v = a < 1 ? (2 * Math.atan(Math.tan(f0 * Math.PI / 360) / a)) * 180 / Math.PI : f0;
+  if (Math.abs(camera.fov - v) > 0.01) { camera.fov = v; camera.updateProjectionMatrix(); }
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+/* ---------- UI bridge the scenes talk to ---------- */
+const caption = $('caption'), flashEl = $('flash'), hud = $('hud');
+let sayText = '', sayUntil = 0, state = 'title';
+const input = { x: 0, z: 0, up: false, down: false };
+const ui = {
+  shakeAmt: 0,
+  say(t, ms) { sayText = t; sayUntil = performance.now() + (ms || 2500); },
+  flash(red) { flashEl.className = 'flash' + (red ? ' red' : ''); void flashEl.offsetWidth; flashEl.className = 'flash' + (red ? ' red' : '') + ' on'; },
+  shake(v) { ui.shakeAmt = Math.max(ui.shakeAmt, v); },
+  hud(o) {
+    $('missionT').textContent = o.mission;
+    $('ammo').innerHTML = o.right || '';
+    $('barLbl').textContent = o.label || '';
+    $('dangerFill').style.width = Math.min(100, o.pct || 0).toFixed(1) + '%';
+    $('dangerPct').textContent = Math.round(o.pct || 0) + '%';
+    $('danger').classList.toggle('hot', !!o.hot);
+  },
+  arrow(a) {
+    const el = $('arrow');
+    if (!a) { el.hidden = true; return; }
+    el.hidden = false;
+    $('arrowI').style.transform = 'rotate(' + a.angle + 'rad)';
+    $('arrowD').textContent = 'あと ' + Math.round(a.dist) + 'm';
+  },
+  markers(list) {
+    const box = $('marks');
+    while (box.children.length < list.length) { const d = document.createElement('div'); d.className = 'mark'; box.appendChild(d); }
+    for (let i = 0; i < box.children.length; i++) {
+      const d = box.children[i], p = list[i];
+      if (!p) { d.style.display = 'none'; continue; }
+      d.style.display = 'block';
+      d.style.left = ((p.x * 0.5 + 0.5) * stage.clientWidth) + 'px';
+      d.style.top = ((-p.y * 0.5 + 0.5) * stage.clientHeight) + 'px';
+    }
+  },
+  win(info) { state = 'result'; showResult(true, info); },
+  lose(msg) { state = 'result'; showResult(false, { msg: msg }); }
+};
+const ctx = { camera: camera, ui: ui, fov: fov, input: input };
+
+const scenes = [createHeliport(ctx), createSchool(ctx)];
+scenes.forEach(function (s) { s.root.visible = false; scene.add(s.root); });
+let cur = null, idx = 0;
+
+/* ---------- panels and chips ---------- */
+const titlePanel = $('titlePanel'), resultPanel = $('resultPanel');
+function refresh() {
+  titlePanel.hidden = state !== 'title';
+  resultPanel.hidden = state !== 'result';
+  hud.hidden = state !== 'play';
+  const fly = cur && cur.controls === 'fly' && state === 'play';
+  stage.classList.toggle('fly', !!fly);
+  stage.classList.toggle('aim', !!(cur && cur.id === 'heliport' && state === 'play'));
+  if (state !== 'play') { $('arrow').hidden = true; ui.markers([]); }
+}
+function showResult(win, info) {
+  $('resKicker').textContent = win ? cur.kicker : 'MISSION FAILED';
+  $('resBig').textContent = win ? 'MISSION CLEAR' : 'GAME OVER';
+  $('resBig').className = 'big' + (win ? '' : ' bad');
+  $('resRank').textContent = win ? 'RANK ' + info.rank : '';
+  $('resMsg').textContent = info.msg;
+  $('demoBtn').style.display = cur.noAuto ? 'none' : '';
+  refresh();
+}
+function chips() {
+  const box = $('sceneChips'); box.innerHTML = '';
+  scenes.forEach(function (s, i) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = s.label; b.setAttribute('aria-pressed', String(i === idx));
+    b.addEventListener('click', function () { sfx.click(); select(i); });
+    box.appendChild(b);
+  });
+}
+function select(i) {
+  if (cur) { cur.stop && cur.stop(); cur.root.visible = false; }
+  idx = i; cur = scenes[i];
+  cur.root.visible = true;
+  scene.background = new THREE.Color(cur.env.bg);
+  scene.fog = new THREE.Fog(cur.env.bg, cur.env.fog[0], cur.env.fog[1]);
+  cur.reset();
+  state = 'title'; sayText = ''; input.x = input.z = 0; input.up = input.down = false;
+  $('missionK').textContent = cur.kicker;
+  $('tKicker').textContent = cur.kicker; $('tTitle').textContent = cur.title; $('tDesc').innerHTML = cur.desc;
+  $('hint').textContent = cur.hint;
+  chips(); refresh();
+}
+function begin(auto) {
+  audioInit(); sfx.start();
+  state = 'play'; sayText = '';
+  cur.start(auto);
+  refresh();
+}
+$('startBtn').addEventListener('click', function () { begin(false); });
+$('retryBtn').addEventListener('click', function () { begin(false); });
+$('demoBtn').addEventListener('click', function () { begin(true); });
+$('resetBtn').addEventListener('click', function () { audioInit(); if (cur.stop) cur.stop(); begin(false); });
+$('muteBtn').addEventListener('click', function () {
+  audioInit();
+  const m = !isMuted(); setMuted(m);
+  $('muteBtn').textContent = m ? '🔇 サウンド' : '🔊 サウンド';
+  $('muteBtn').setAttribute('aria-pressed', String(m));
+});
+
+/* ---------- input: aim (heliport) and joystick + keys (flying) ---------- */
+let lastN = { x: 0, y: 0 }, joyId = null, joyO = null, pressed = false;
+function toNdc(e) {
+  const r = stage.getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 };
+}
+stage.addEventListener('pointerdown', function (e) {
+  if (state !== 'play' || e.target.closest('.pbtn')) return;
+  if (cur.controls === 'fly') {
+    if (joyId !== null) return;
+    joyId = e.pointerId; const r = stage.getBoundingClientRect();
+    joyO = { x: e.clientX, y: e.clientY };
+    const j = $('joy'); j.style.display = 'block'; j.style.left = (e.clientX - r.left) + 'px'; j.style.top = (e.clientY - r.top) + 'px';
+    stage.setPointerCapture(e.pointerId);
+  } else {
+    pressed = true; stage.setPointerCapture(e.pointerId);
+    lastN = toNdc(e); cur.pointer('down', lastN.x, lastN.y, e.pointerType !== 'mouse');
+  }
+});
+stage.addEventListener('pointermove', function (e) {
+  if (state !== 'play') return;
+  if (cur.controls === 'fly') {
+    if (e.pointerId !== joyId) return;
+    const dx = e.clientX - joyO.x, dy = e.clientY - joyO.y, R = 46, m = Math.hypot(dx, dy) || 1, k = Math.min(1, m / R);
+    input.x = dx / m * k; input.z = dy / m * k;
+    $('joyK').style.transform = 'translate(' + (dx / m * k * 30) + 'px,' + (dy / m * k * 30) + 'px)';
+  } else {
+    lastN = toNdc(e);
+    if (e.pointerType === 'mouse' || pressed) cur.pointer('move', lastN.x, lastN.y, e.pointerType !== 'mouse');
+  }
+});
+function endPtr(e) {
+  if (cur && cur.controls === 'fly') {
+    if (e.pointerId === joyId) { joyId = null; input.x = 0; input.z = 0; $('joy').style.display = 'none'; $('joyK').style.transform = ''; }
+  } else if (pressed && state === 'play') {
+    pressed = false; cur.pointer('up', lastN.x, lastN.y, e.pointerType !== 'mouse');
+  }
+}
+stage.addEventListener('pointerup', endPtr);
+stage.addEventListener('pointercancel', endPtr);
+[['btnUp', 'up'], ['btnDown', 'down']].forEach(function (p) {
+  const el = $(p[0]);
+  el.addEventListener('pointerdown', function (e) { input[p[1]] = true; el.classList.add('on'); el.setPointerCapture(e.pointerId); e.stopPropagation(); });
+  const off = function () { input[p[1]] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
+});
+const keys = {};
+function keyInput() {
+  input.x = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  input.z = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+  input.up = !!(keys.w || keys.W); input.down = !!(keys.s || keys.S);
+}
+window.addEventListener('keydown', function (e) {
+  if (state !== 'play' || !cur || cur.controls !== 'fly') return;
+  if (e.key.indexOf('Arrow') === 0 || 'wWsS'.indexOf(e.key) >= 0) { keys[e.key] = true; keyInput(); e.preventDefault(); }
+});
+window.addEventListener('keyup', function (e) { keys[e.key] = false; if (cur && cur.controls === 'fly' && joyId === null) keyInput(); });
+
+/* ---------- loop ---------- */
+const reticle = $('reticle');
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  ui.shakeAmt *= Math.pow(0.03, dt);
+  cur.update(dt);
+  renderer.render(scene, camera);
+
+  caption.textContent = performance.now() < sayUntil ? sayText : '';
+  const r = state === 'play' && cur.reticle ? cur.reticle() : null;
+  if (r) {
+    reticle.style.display = 'block';
+    reticle.style.left = ((r.x * 0.5 + 0.5) * stage.clientWidth) + 'px';
+    reticle.style.top = ((-r.y * 0.5 + 0.5) * stage.clientHeight) + 'px';
+  } else reticle.style.display = 'none';
+  requestAnimationFrame(frame);
+}
+select(0);
+$('loading').remove();
+requestAnimationFrame(frame);
+window.__dbg = { scenes: scenes, ui: ui, begin: begin, select: select, get state() { return state; } };
+</script>
+<script>
+setTimeout(function () {
+  if (!window.__sceneReady) {
+    var l = document.getElementById('loading');
+    if (l) l.textContent = '3Dを読み込めませんでした。ネットワークを確認して、再読み込みしてください。';
+  }
+}, 9000);
+</script>
+</body>
+</html>
