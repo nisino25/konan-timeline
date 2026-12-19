@@ -14,8 +14,10 @@
   body { margin:0; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Noto Sans JP",-apple-system,BlinkMacSystemFont,sans-serif; line-height:1.5; -webkit-tap-highlight-color:transparent; }
   .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px 60px; }
 
-  .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:14px 0 12px; }
-  .chips button { font:inherit; font-size:.84rem; padding:7px 14px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--mute); cursor:pointer; }
+  .chips { display:flex; flex-wrap:nowrap; gap:6px; margin:8px 0 8px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:2px 2px; }
+  .chips::-webkit-scrollbar { display:none; }
+  @media (min-width:701px) { .chips { justify-content:center; } }
+  .chips button { font:inherit; font-size:.78rem; padding:5px 11px; white-space:nowrap; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--mute); cursor:pointer; }
   .chips button[aria-pressed="true"] { color:#1a1410; background:linear-gradient(180deg,#e6b860,#d6a24a); border-color:transparent; font-weight:600; }
   .chips button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
 
@@ -68,6 +70,13 @@
   .pbtn.on { background:rgba(255,209,102,.55); }
   #btnUp { bottom:112px; } #btnDown { bottom:40px; }
   .stage.fly .pbtn { display:flex; }
+  .scope { position:absolute; inset:0; pointer-events:none; display:none; background:radial-gradient(circle at 50% 50%, transparent 0, transparent 40%, rgba(0,0,0,.94) 41.5%); }
+  .scope::before, .scope::after { content:""; position:absolute; background:rgba(0,0,0,.85); }
+  .scope::before { left:50%; top:10%; bottom:10%; width:1px; }
+  .scope::after { top:50%; left:0; right:0; height:1px; }
+  .stage.scoped .scope { display:block; }
+  #btnAct { right:14px; bottom:60px; width:84px; height:84px; font-size:1.05rem; letter-spacing:.05em; background:rgba(214,60,60,.7); }
+  .stage.act #btnAct { display:flex; }
 
   .panel { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; background:rgba(5,7,12,.55); }
   .panel[hidden] { display:none; }
@@ -131,6 +140,8 @@
     <div class="reticle" id="reticle"></div>
     <div class="joy" id="joy"><i id="joyK"></i></div>
     <div class="pbtn" id="btnUp">▲<small>上昇</small></div>
+    <div class="scope" id="scope"></div>
+    <div class="pbtn" id="btnAct">FIRE</div>
     <div class="pbtn" id="btnDown">▼<small>下降</small></div>
     <div class="flash" id="flash"></div>
     <div class="caption" id="caption"></div>
@@ -196,7 +207,7 @@ resize();
 /* ---------- UI bridge the scenes talk to ---------- */
 const caption = $('caption'), flashEl = $('flash'), hud = $('hud');
 let sayText = '', sayUntil = 0, state = 'title';
-const input = { x: 0, z: 0, up: false, down: false };
+const input = { x: 0, z: 0, up: false, down: false, act: false };
 const ui = {
   shakeAmt: 0,
   say(t, ms) { sayText = t; sayUntil = performance.now() + (ms || 2500); },
@@ -228,6 +239,7 @@ const ui = {
       d.style.top = ((-p.y * 0.5 + 0.5) * stage.clientHeight) + 'px';
     }
   },
+  scope(on) { stage.classList.toggle('scoped', !!on); },
   win(info) { state = 'result'; showResult(true, info); },
   lose(msg) { state = 'result'; showResult(false, { msg: msg }); }
 };
@@ -245,6 +257,10 @@ function refresh() {
   hud.hidden = state !== 'play';
   const fly = cur && cur.controls === 'fly' && state === 'play';
   stage.classList.toggle('fly', !!fly);
+  const act = cur && (cur.controls === 'look' || cur.controls === 'go') && state === 'play';
+  stage.classList.toggle('act', !!act);
+  if (act) $('btnAct').textContent = cur.actLabel || 'GO';
+  if (state !== 'play') stage.classList.remove('scoped');
   stage.classList.toggle('aim', !!(cur && cur.id === 'heliport' && state === 'play'));
   if (state !== 'play') { $('arrow').hidden = true; ui.markers([]); }
 }
@@ -261,7 +277,7 @@ function chips() {
   const box = $('sceneChips'); box.innerHTML = '';
   scenes.forEach(function (s, i) {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = s.label; b.setAttribute('aria-pressed', String(i === idx));
+    b.type = 'button'; b.textContent = s.label.split('・').pop().trim(); b.setAttribute('aria-pressed', String(i === idx));
     b.addEventListener('click', function () { sfx.click(); select(i); });
     box.appendChild(b);
   });
@@ -273,7 +289,7 @@ function select(i) {
   scene.background = new THREE.Color(cur.env.bg);
   scene.fog = new THREE.Fog(cur.env.bg, cur.env.fog[0], cur.env.fog[1]);
   cur.reset();
-  state = 'title'; sayText = ''; input.x = input.z = 0; input.up = input.down = false;
+  state = 'title'; sayText = ''; input.x = input.z = 0; input.up = input.down = false; input.act = false;
   $('missionK').textContent = cur.kicker;
   $('tKicker').textContent = cur.kicker; $('tTitle').textContent = cur.title; $('tDesc').innerHTML = cur.desc;
   $('hint').textContent = cur.hint;
@@ -336,6 +352,7 @@ function endPtr(e) {
 }
 stage.addEventListener('pointerup', endPtr);
 stage.addEventListener('pointercancel', endPtr);
+$('btnAct').addEventListener('pointerdown', function (e) { input.act = true; e.stopPropagation(); e.preventDefault(); });
 [['btnUp', 'up'], ['btnDown', 'down']].forEach(function (p) {
   const el = $(p[0]);
   el.addEventListener('pointerdown', function (e) { input[p[1]] = true; el.classList.add('on'); el.setPointerCapture(e.pointerId); e.stopPropagation(); });
@@ -349,6 +366,7 @@ function keyInput() {
   input.up = !!(keys.w || keys.W); input.down = !!(keys.s || keys.S);
 }
 window.addEventListener('keydown', function (e) {
+  if (state === 'play' && cur && (cur.controls === 'look' || cur.controls === 'go') && (e.key === ' ' || e.key === 'Enter')) { input.act = true; e.preventDefault(); return; }
   if (state !== 'play' || !cur || cur.controls !== 'fly') return;
   if (e.key.indexOf('Arrow') === 0 || 'wWsS'.indexOf(e.key) >= 0) { keys[e.key] = true; keyInput(); e.preventDefault(); }
 });
