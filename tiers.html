@@ -165,19 +165,34 @@
     background: linear-gradient(180deg, #e6b860, #d6a24a);
   }
   .site-links a:focus-visible { outline: 2px solid #d6a24a; outline-offset: 2px; }
+
+  .prog input { text-align: center; padding: 4px 2px; appearance: textfield; -moz-appearance: textfield; }
+  .prog input::-webkit-inner-spin-button, .prog input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  /* phones: the whole header stays on one line */
+  @media (max-width: 560px) {
+    .site-nav { flex-wrap: nowrap; padding: 10px 10px; gap: 6px; }
+    .site-links { flex-wrap: nowrap; gap: 0; }
+    .site-links a { padding: 6px 7px; font-size: 0.8rem; white-space: nowrap; }
+    .prog { margin-left: auto; gap: 4px; font-size: 0.78rem; }
+    .prog input { width: 60px; }
+  }
+  @media (max-width: 360px) {
+    .site-nav { padding: 8px 6px; gap: 4px; }
+    .site-links a { padding: 6px 4px; font-size: 0.74rem; }
+    .prog input { width: 54px; }
+  }
 </style>
 </head>
 <body>
   <nav class="site-nav" aria-label="ページ">
     <div class="site-links">
       <a href="index.html">年表</a>
-      <a href="ratings.html">評価</a>
       <a href="tiers.html" class="current" aria-current="page">見どころ</a>
       <a href="words.html">単語</a>
-      <a href="songs.html">主題歌</a>
+      <a href="songs.html">歌</a>
       <a href="scene.html">名場面</a>
     </div>
-    <label class="prog">見た話 <input type="number" id="progInput" min="1" max="1218" inputmode="numeric" placeholder="全部"> 話まで</label>
+    <label class="prog">見た <input type="number" id="progInput" min="1" max="1218" inputmode="numeric" placeholder="全部"> 話</label>
   </nav>
 <div class="wrap">
 
@@ -246,13 +261,23 @@
         b: function (t) { return t === 'B'; },
         cd: function (t) { return t === 'C' || t === 'D'; }
       };
-      function tone(t) { return t.charAt(0) === 'S' ? 't3' : t === 'A' ? 't1' : t === 'B' ? 't2' : 't0'; }
+      function tone(t) { return !t ? 'lead' : t.charAt(0) === 'S' ? 't3' : t === 'A' ? 't1' : t === 'B' ? 't2' : 't0'; }
       // all: the whole list, plus movies and songs on their air dates
       function allRows(keep) {
         var items = entries.filter(function (r) { return !keep || keep(r.g.t); }), leadOf = {};
         movies.forEach(function (m) {
           if (m.prev) leadOf[m.prev] = true;
           items.push({ kind: 'movie', m: m, date: m.date });
+        });
+        // the episode aired just before each movie, even when it is not on the list
+        movies.forEach(function (m) {
+          var n = m.prev, e = byNum[n];
+          if (!e) return;
+          var covered = items.some(function (r) { return r.kind === 'ep' && r.g.f && n >= r.g.f && n <= r.g.to; });
+          if (covered) return;
+          var sec = 0;
+          entries.forEach(function (r) { if (r.g.f && r.g.f <= n) sec = r.g.s; });
+          items.push({ kind: 'ep', g: { t: '', f: n, to: n, n: e.name, s: sec }, date: e.air, lead: true });
         });
         items.forEach(function (r) {
           if (r.kind === 'ep' && r.g.f) r.lead = Object.keys(leadOf).some(function (n) { return +n >= r.g.f && +n <= r.g.to; });
@@ -285,10 +310,10 @@
           } else if (r.kind === 'ep') {
             nEp++;
             var g = r.g;
-            var tag = '<span class="tg ' + tone(g.t) + '">' + esc(g.t) + '</span>' +
+            var tag = (g.t ? '<span class="tg ' + tone(g.t) + '">' + esc(g.t) + '</span>' : '') +
               (r.lead ? '<span class="tg lead">映画の前</span>' : '') +
               Object.keys(TAGS).filter(function (k) { return TAGS[k].some(function (n) { return n >= g.f && n <= g.to; }); }).map(function (k) { return '<span class="tg theme">' + THEMES[k] + '</span>'; }).join('');
-            var no = !g.f ? (g.sp ? '特番' : '番外') : '第' + g.f + (g.to > g.f ? '〜' + g.to : '') + '話';
+            var no = !g.f ? (g.sp ? '特番' : '番外') : '第' + g.f + '話' + (g.to > g.f ? '（' + (g.to - g.f + 1) + '話）' : '');
             html += '<div class="ep ' + tone(g.t) + '" data-e="' + (g.to || 0) + '">' +
               '<span class="no">' + no + '</span>' +
               '<span class="name">' + esc(g.n) + tag + '</span>' +
