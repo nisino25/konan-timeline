@@ -339,13 +339,10 @@
         list.innerHTML = html || '<p class="msg">まだありません。</p>';
         updateCount();
 
-        // scroll to the first row you have not watched yet
+        // put the first row you have not tapped yet at the top of the page
         if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-        var rowsNow = Array.prototype.slice.call(list.querySelectorAll('.ep'));
-        var lastDone = -1;
-        rowsNow.forEach(function (r, i) { if (r.classList.contains('done')) lastDone = i; });
-        var up = lastDone > -1 ? rowsNow.slice(lastDone + 1).find(function (r) { return !r.classList.contains('done'); }) : null;
-        if (up) {
+        var up = Array.prototype.find.call(list.querySelectorAll('.ep'), function (r) { return !r.classList.contains('done'); });
+        if (up && list.querySelector('.ep.done')) {
           up.classList.add('next');
           var nav = document.querySelector('.site-nav');
           var top = up.getBoundingClientRect().top + window.pageYOffset - (nav ? nav.offsetHeight : 0) - 12;
