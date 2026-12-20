@@ -12,6 +12,7 @@ const SHELL = [
   './songs.html',
   './tiers.html',
   './data/tiers.json',
+  './data/guide.json',
   './words.html',
   './data/words.json',
   './data/episodes.json',

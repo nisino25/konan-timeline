@@ -54,6 +54,12 @@
   .tiers button .bar { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
   .tiers button[aria-selected="true"] { color: #1a1410; background: linear-gradient(180deg, #e6b860, #d6a24a); border-color: transparent; font-weight: 600; }
   .tiers button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .ep.t0 { --chip: var(--faint); }
+  .tg.t0 { background: transparent; border: 1px solid var(--line); color: var(--mute); }
+  .tg.t1 { color: #1a1410; }
+  .tg.theme { background: transparent; border: 1px solid var(--line); color: var(--mute); font-weight: 400; }
+  .chapter { margin: 34px 0 0; padding: 8px 12px; border-radius: 8px; background: #191d2a; font-weight: 600; font-size: 0.95rem; }
+  .chapter small { display: block; font-weight: 400; font-size: 0.74rem; color: var(--mute); }
   .count { color: var(--faint); font-size: 0.8rem; margin: 6px 0 0; }
 
   /* year heading */
@@ -72,7 +78,7 @@
   /* one episode per row */
   .ep {
     display: grid;
-    grid-template-columns: 74px 1fr auto;
+    grid-template-columns: 116px minmax(0, 1fr) auto;
     gap: 12px;
     align-items: baseline;
     padding: 9px 12px;
@@ -100,7 +106,9 @@
   /* openings and endings */
   .ep.song { --chip: #5fd0c0; background: #0d1f1f; }
   .tg.sg { background: #5fd0c0; color: #1a1410; }
-  .ep.song .air { display: block; margin-top: 2px; white-space: normal; overflow-wrap: anywhere; }
+  .ep.song .name { display: flex; align-items: center; }
+  .ep.song .ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ep.song .tg { flex: none; }
   /* the first episode after the one you are on */
   .ep.next { outline: 2px solid var(--gold); outline-offset: 3px; }
   /* watched-up-to picker in the nav */
@@ -111,7 +119,8 @@
   .note { color: var(--faint); font-size: 0.8rem; margin-top: 22px; }
 
   @media (max-width: 640px) {
-    .ep { grid-template-columns: max-content minmax(0, 1fr); }
+    .ep { grid-template-columns: 94px minmax(0, 1fr); gap: 8px; }
+    .no { font-size: 0.74rem; }
     .air { grid-column: 2; }
     .name { font-size: 0.88rem; }
   }
@@ -177,16 +186,19 @@
   </header>
 
   <div class="tiers" role="tablist" aria-label="見どころの段階">
-    <button type="button" role="tab" data-tier="1" aria-selected="false"><span class="bar" style="background: var(--t1)"></span>tier1</button>
-    <button type="button" role="tab" data-tier="2" aria-selected="false"><span class="bar" style="background: var(--t2)"></span>tier2</button>
-    <button type="button" role="tab" data-tier="3" aria-selected="false"><span class="bar" style="background: var(--t3)"></span>tier3</button>
-    <button type="button" role="tab" data-tier="all" aria-selected="true">all</button>
+    <button type="button" role="tab" data-tier="key" aria-selected="true"><span class="bar" style="background: var(--t3)"></span>S・A＋映画・曲</button>
+    <button type="button" role="tab" data-tier="all" aria-selected="false">すべて</button>
+    <button type="button" role="tab" data-tier="s" aria-selected="false"><span class="bar" style="background: var(--t3)"></span>S</button>
+    <button type="button" role="tab" data-tier="a" aria-selected="false"><span class="bar" style="background: var(--t1)"></span>A</button>
+    <button type="button" role="tab" data-tier="b" aria-selected="false"><span class="bar" style="background: var(--t2)"></span>B</button>
+    <button type="button" role="tab" data-tier="cd" aria-selected="false"><span class="bar" style="background: var(--faint)"></span>C・D</button>
   </div>
   <p class="count" id="count"></p>
 
   <div id="list"><p class="msg">読み込み中…</p></div>
 
   <p class="note">放送情報は各話の放送日（TMDB）に基づきます。</p>
+  <p class="note">話の一覧と段階: <a href="https://note.com/parousia1116/n/n4c8b45d76a64" target="_blank" rel="noopener" style="color: var(--gold)">まみかわださんの重要回リスト（note）</a></p>
 </div>
 
 <script>
@@ -199,44 +211,52 @@
 
     Promise.all([
       fetch('data/episodes.json').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
-      fetch('data/tiers.json').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
+      fetch('data/guide.json').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
       fetch('data/movies.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
       fetch('data/songs.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
     ]).then(function (res) {
       var byNum = {};
       res[0].conan.forEach(function (e) { byNum[e.e] = e; });
-      var tiers = res[1];
+      var guide = res[1];
       var movies = res[2] || [];
       var songs = res[3] || [];
 
-      // episodes per tier, in broadcast order
-      var lists = { 1: [], 2: [], 3: [] };
-      Object.keys(tiers).forEach(function (n) {
-        var e = byNum[+n];
-        if (e && lists[tiers[n]]) lists[tiers[n]].push(e);
-      });
-      Object.keys(lists).forEach(function (t) { lists[t].sort(function (a, b) { return a.e - b.e; }); });
       var list = document.getElementById('list');
       var count = document.getElementById('count');
 
-      // all: tier3 episodes plus each movie, with the episode aired just before it
-      function allRows() {
-        var items = [], byEp = {}, leadOf = {};
-        lists[3].forEach(function (e) {
-          items.push({ kind: 'ep', e: e, tier: 3, date: e.air });
-          byEp[e.e] = true;
-        });
+      // theme badges, listed by episode number
+      var TAGS = {
+        org: [128, 129, 176, 177, 178, 230, 309, 310, 311, 345, 425, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 701, 702, 703, 704, 779, 780, 781, 782, 783],
+        love: [253, 254, 266, 267, 268, 421, 422, 681, 682, 683, 748, 749, 763, 764, 927, 928],
+        kid: [76, 219, 724, 725, 746, 747, 983, 984]
+      };
+      var THEMES = { org: '黒の組織', love: '恋愛', kid: '怪盗キッド' };
+      var tier = 'key';
+
+      // the list, in its own order; entries without an episode number keep their place
+      var last = '';
+      var entries = guide.items.map(function (g) {
+        if (g.f && byNum[g.f]) last = byNum[g.f].air;
+        return { kind: 'ep', g: g, date: last };
+      });
+      var FILTERS = {
+        key: function (t) { return t.charAt(0) === 'S' || t === 'A'; },
+        s: function (t) { return t.charAt(0) === 'S'; },
+        a: function (t) { return t === 'A'; },
+        b: function (t) { return t === 'B'; },
+        cd: function (t) { return t === 'C' || t === 'D'; }
+      };
+      function tone(t) { return t.charAt(0) === 'S' ? 't3' : t === 'A' ? 't1' : t === 'B' ? 't2' : 't0'; }
+      // all: the whole list, plus movies and songs on their air dates
+      function allRows(keep) {
+        var items = entries.filter(function (r) { return !keep || keep(r.g.t); }), leadOf = {};
         movies.forEach(function (m) {
-          if (m.prev && byNum[m.prev]) {
-            leadOf[m.prev] = true;
-            if (!byEp[m.prev]) items.push({ kind: 'ep', e: byNum[m.prev], tier: null, date: byNum[m.prev].air });
-            byEp[m.prev] = true;
-          }
+          if (m.prev) leadOf[m.prev] = true;
           items.push({ kind: 'movie', m: m, date: m.date });
         });
-        // an episode that is both in the list and right before a movie keeps both tags
-        items.forEach(function (r) { if (r.kind === 'ep' && leadOf[r.e.e]) r.lead = true; });
-        // each opening / ending goes on the air date of the episode it starts with
+        items.forEach(function (r) {
+          if (r.kind === 'ep' && r.g.f) r.lead = Object.keys(leadOf).some(function (n) { return +n >= r.g.f && +n <= r.g.to; });
+        });
         songs.forEach(function (s) {
           if (byNum[s.f]) items.push({ kind: 'song', s: s, date: byNum[s.f].air });
         });
@@ -247,26 +267,31 @@
         });
       }
 
-      function show(t) {
-        var year = null, html = '', nEp = 0, nMv = 0, nSg = 0;
-        var rows = t === 'all' ? allRows() : lists[t].map(function (e) { return { kind: 'ep', e: e, tier: t, date: e.air }; });
+      function show() {
+        var t = tier, year = null, chap = -1, html = '', nEp = 0, nMv = 0, nSg = 0;
+        var mixed = t === 'all' || t === 'key';
+        var rows = mixed ? allRows(FILTERS[t]) : entries.filter(function (r) { return FILTERS[t](r.g.t); });
+        if (mixed) { chap = 0; html = '<div class="chapter">' + esc(guide.sections[0]) + '</div>'; }
         rows.forEach(function (r) {
+          if (r.kind === 'ep' && r.g.s !== chap) { chap = r.g.s; year = null; html += '<div class="chapter">' + esc(guide.sections[chap]) + '</div>'; }
           var y = (r.date || '').slice(0, 4) || '—';
           if (y !== year) { year = y; html += '<div class="year">' + y + '</div>'; }
           if (r.kind === 'song') {
             nSg++;
             html += '<div class="ep song" data-e="' + r.s.f + '">' +
               '<span class="no">第' + r.s.f + '話〜</span>' +
-              '<span class="name">' + esc(r.s.t) + '<span class="tg sg">' + (r.s.k === 'ed' ? 'ED' : 'OP') + r.s.n + '</span>' +
-                '<span class="air">主題歌 ・ ' + esc(r.s.a) + (r.s.e ? ' ・ 第' + r.s.e + '話まで' : '') + '</span></span>' +
+              '<span class="name"><span class="ttl">' + esc(r.s.t) + '</span><span class="tg sg">' + (r.s.k === 'ed' ? 'ED' : 'OP') + r.s.n + '</span></span>' +
             '</div>';
           } else if (r.kind === 'ep') {
             nEp++;
-            var tag = (r.tier ? '<span class="tg t' + r.tier + '">tier' + r.tier + '</span>' : '') +
-              (r.lead ? '<span class="tg lead">映画の前</span>' : '');
-            html += '<div class="ep ' + (r.tier ? 't' + r.tier : 'lead') + '" data-e="' + r.e.e + '">' +
-              '<span class="no">第' + r.e.e + '話</span>' +
-              '<span class="name">' + esc(r.e.name) + tag + '</span>' +
+            var g = r.g;
+            var tag = '<span class="tg ' + tone(g.t) + '">' + esc(g.t) + '</span>' +
+              (r.lead ? '<span class="tg lead">映画の前</span>' : '') +
+              Object.keys(TAGS).filter(function (k) { return TAGS[k].some(function (n) { return n >= g.f && n <= g.to; }); }).map(function (k) { return '<span class="tg theme">' + THEMES[k] + '</span>'; }).join('');
+            var no = !g.f ? (g.sp ? '特番' : '番外') : '第' + g.f + (g.to > g.f ? '〜' + g.to : '') + '話';
+            html += '<div class="ep ' + tone(g.t) + '" data-e="' + (g.to || 0) + '">' +
+              '<span class="no">' + no + '</span>' +
+              '<span class="name">' + esc(g.n) + tag + '</span>' +
             '</div>';
           } else {
             nMv++;
@@ -277,7 +302,7 @@
           }
         });
         list.innerHTML = html || '<p class="msg">まだありません。</p>';
-        count.textContent = t === 'all' ? nEp + '話 ・ 映画' + nMv + '本 ・ 主題歌' + nSg + '曲' : lists[t].length + '話';
+        count.textContent = mixed ? nEp + '件 ・ 映画' + nMv + '本 ・ 主題歌' + nSg + '曲' : nEp + '件';
 
         // scroll to the first episode after the one you are on (if a progress is set)
         if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -296,10 +321,11 @@
           document.querySelectorAll('.tiers button').forEach(function (b) {
             b.setAttribute('aria-selected', String(b === btn));
           });
-          show(btn.dataset.tier);
+          tier = btn.dataset.tier;
+          show();
         });
       });
-      show('all');
+      show();
     }).catch(function () {
       document.getElementById('list').innerHTML = '<p class="msg">データが読み込めませんでした。</p>';
     });
