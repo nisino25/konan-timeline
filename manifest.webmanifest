@@ -1,7 +1,7 @@
 {
   "name": "Konan 年表",
   "short_name": "Konan",
-  "description": "ポケモンと名探偵コナンの年表・相関図・評価・主題歌・統計",
+  "description": "ポケモンと名探偵コナンの年表・相関図・主題歌・統計",
   "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",
