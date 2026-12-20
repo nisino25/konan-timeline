@@ -171,6 +171,23 @@
 
   .prog input { text-align: center; padding: 4px 2px; appearance: textfield; -moz-appearance: textfield; }
   .prog input::-webkit-inner-spin-button, .prog input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  /* brighter text and panels so rows read well on the dark background */
+  :root { --mute: #aab1c6; --faint: #7f88a3; --line: #2e3550; --panel: #161b29; }
+  .ep { background: #161b29; border-color: #2e3550; }
+  .ep.t0 { --chip: #7f88a3; }
+  .ep.movie { background: #2b2210; border-color: #4a3b1a; }
+  .ep.song { background: #0f2424; border-color: #1f4040; }
+  .no { color: #b6bdd2; }
+  .name { color: #f1ede3; }
+  .tg.t0 { background: #343c57; border: 0; color: #e3e7f3; }
+  .tg.theme { background: transparent; border: 1px solid #55608a; color: #c9cfe2; }
+  .tiers button, .tags button { border-color: #3a4263; color: #c3c9dc; background: #161b29; }
+  .tiers button[aria-selected="true"] { color: #1a1410; border-color: transparent; }
+  .chapter { background: #212842; border-left: 4px solid var(--gold); border-radius: 6px; }
+  .chapter small { color: #aab1c6; }
+  .count, .note { color: #8f98b3; }
+  .year { color: #e6b860; }
+
   /* phones: the whole header stays on one line */
   @media (max-width: 560px) {
     .site-nav { flex-wrap: nowrap; padding: 10px 10px; gap: 6px; }
